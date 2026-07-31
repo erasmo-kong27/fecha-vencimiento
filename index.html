@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vencimientos Minimarket</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#1C2321">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#ECEFE9; --paper:#FFFFFF; --ink:#1C2321; --ink-soft:#5B6560; --line:#D7DCD2;
+    --ok:#3F7D5C; --ok-bg:#E7F1EB;
+    --proximo:#2F6690; --proximo-bg:#E7EEF3;
+    --urgente:#C77A18; --urgente-bg:#FBEFDD;
+    --vencido:#B23A2E; --vencido-bg:#F7E5E2;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; background:var(--bg);
+    background-image:linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px);
+    background-size:28px 28px; background-position:-1px -1px;
+    color:var(--ink); font-family:'Inter', sans-serif; min-height:100vh; padding:20px 14px 60px;
+  }
+  .wrap{max-width:640px; margin:0 auto;}
+  header{display:flex; align-items:flex-end; justify-content:space-between; margin-bottom:18px; gap:10px;}
+  h1{font-family:'Archivo Black', sans-serif; font-size:22px; line-height:1.05; margin:0; letter-spacing:-0.5px;}
+  .eyebrow{font-family:'IBM Plex Mono', monospace; font-size:11px; letter-spacing:1.5px; text-transform:uppercase; color:var(--ink-soft); margin:0 0 4px;}
+  .today{font-family:'IBM Plex Mono', monospace; font-size:12px; color:var(--ink-soft); text-align:right;}
+
+  .install-banner{
+    background:var(--paper); border:1px dashed var(--proximo); border-radius:10px;
+    padding:10px 12px; margin-bottom:16px; font-size:12px; color:var(--ink-soft); display:none;
+  }
+  .install-banner.show{display:block;}
+  .install-banner b{color:var(--proximo);}
+
+  .notify-bar{
+    display:flex; align-items:center; justify-content:space-between; gap:8px;
+    background:var(--paper); border:1px solid var(--line); border-radius:10px;
+    padding:10px 12px; margin-bottom:16px; font-size:12px;
+  }
+  .notify-bar button{
+    background:var(--ink); color:#fff; border:none; border-radius:6px;
+    padding:7px 10px; font-size:11px; font-weight:600; cursor:pointer;
+  }
+
+  .summary{display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-bottom:20px;}
+  .chip{background:var(--paper); border:1px solid var(--line); border-radius:10px; padding:10px 8px; text-align:center;}
+  .chip b{display:block; font-family:'IBM Plex Mono', monospace; font-size:20px; line-height:1;}
+  .chip span{font-size:10px; color:var(--ink-soft); text-transform:uppercase; letter-spacing:0.5px;}
+  .chip.vencido b{color:var(--vencido);} .chip.urgente b{color:var(--urgente);}
+  .chip.proximo b{color:var(--proximo);} .chip.ok b{color:var(--ok);}
+
+  .alert-banner{background:var(--urgente-bg); border:1px solid var(--urgente); border-radius:10px; padding:12px 14px; margin-bottom:20px; font-size:13px; display:none;}
+  .alert-banner.show{display:block;}
+  .alert-banner b{color:var(--urgente);}
+
+  .card{background:var(--paper); border:1px solid var(--line); border-radius:14px; padding:16px; margin-bottom:24px; display:grid; gap:10px;}
+  .row{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+  label{font-size:11px; text-transform:uppercase; letter-spacing:0.5px; color:var(--ink-soft); display:block; margin-bottom:4px;}
+  input{width:100%; padding:10px 10px; border:1px solid var(--line); border-radius:8px; font-family:'Inter', sans-serif; font-size:14px; background:#FCFCFA; color:var(--ink);}
+  input:focus{outline:2px solid var(--proximo); outline-offset:1px;}
+  button{font-family:'Inter', sans-serif; font-weight:600; font-size:14px; border:none; border-radius:8px; padding:11px; cursor:pointer;}
+  .btn-add{background:var(--ink); color:#fff;}
+  .btn-add:hover{background:#000;}
+  .btn-scan{background:var(--proximo-bg); color:var(--proximo); border:1px solid var(--proximo);}
+  .btn-scan:hover{background:var(--proximo); color:#fff;}
+  .btn-secondary{background:var(--paper); color:var(--ink-soft); border:1px solid var(--line);}
+  .err{color:var(--vencido); font-size:12px; display:none;}
+  .err.show{display:block;}
+  .lookup-status{font-size:12px; color:var(--proximo); display:none;}
+  .lookup-status.show{display:block;}
+
+  .scan-modal{
+    display:none; position:fixed; inset:0; background:rgba(0,0,0,.85); z-index:50;
+    align-items:center; justify-content:center; flex-direction:column; padding:20px;
+  }
+  .scan-modal.show{display:flex;}
+  .scan-modal video{width:100%; max-width:420px; border-radius:12px; background:#000;}
+  .scan-frame{position:relative; width:100%; max-width:420px;}
+  .scan-guide{position:absolute; inset:30% 8% ; border:2px solid var(--ok); border-radius:8px; pointer-events:none;}
+  .scan-modal p{color:#fff; font-family:'IBM Plex Mono', monospace; font-size:12px; margin:14px 0;}
+  .scan-modal .btn-secondary{margin-top:4px;}
+  .manual-code{display:flex; gap:6px; margin-top:8px;}
+  .manual-code input{flex:1;}
+  .manual-code button{padding:10px 14px; white-space:nowrap;}
+
+  .list-head{display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;}
+  .list-head h2{font-family:'Archivo Black', sans-serif; font-size:14px; margin:0; text-transform:uppercase; letter-spacing:0.5px;}
+  select{font-family:'IBM Plex Mono', monospace; font-size:11px; border:1px solid var(--line); border-radius:6px; padding:5px 6px; background:var(--paper); color:var(--ink);}
+
+  .item{position:relative; background:var(--paper); border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin-bottom:10px; display:flex; align-items:center; gap:12px; border-left:5px solid var(--ok);}
+  .item.urgente{border-left-color:var(--urgente);} .item.vencido{border-left-color:var(--vencido);} .item.proximo{border-left-color:var(--proximo);}
+  .item-main{flex:1; min-width:0;}
+  .item-name{font-weight:600; font-size:14.5px; margin-bottom:2px; overflow-wrap:anywhere;}
+  .item-meta{font-family:'IBM Plex Mono', monospace; font-size:11px; color:var(--ink-soft);}
+  .item-days{font-family:'IBM Plex Mono', monospace; font-weight:700; font-size:20px; text-align:right; min-width:64px; color:var(--ok);}
+  .item.urgente .item-days{color:var(--urgente);} .item.vencido .item-days{color:var(--vencido);} .item.proximo .item-days{color:var(--proximo);}
+  .item-days small{display:block; font-size:9px; font-weight:500; color:var(--ink-soft); text-transform:uppercase;}
+  .del{background:none; border:none; color:var(--ink-soft); font-size:18px; padding:0 2px; line-height:1;}
+  .del:hover{color:var(--vencido);}
+  .empty{text-align:center; padding:40px 20px; color:var(--ink-soft); font-size:13px;}
+  .badge{display:inline-block; font-family:'IBM Plex Mono', monospace; font-size:9px; padding:2px 6px; border-radius:20px; margin-left:6px; text-transform:uppercase; vertical-align:middle;}
+  .badge.vencido{background:var(--vencido-bg); color:var(--vencido);}
+  .badge.urgente{background:var(--urgente-bg); color:var(--urgente);}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <p class="eyebrow">Control de anaquel</p>
+      <h1>Vencimientos<br>del minimarket</h1>
+    </div>
+    <div class="today" id="todayLabel"></div>
+  </header>
+
+  <div class="install-banner" id="installBanner">
+    <b>Tip:</b> en Chrome (Android) toca el menú ⋮ → "Instalar app" o "Agregar a pantalla de inicio" para tenerla como app, con ícono propio y funcionando sin conexión.
+  </div>
+
+  <div class="notify-bar">
+    <span id="notifyText">🔔 Activa los avisos para que te notifique cuando abras la app y haya productos por vencer</span>
+    <button type="button" id="btnNotify">Activar</button>
+  </div>
+
+  <div class="summary">
+    <div class="chip vencido"><b id="cntVencido">0</b><span>Vencidos</span></div>
+    <div class="chip urgente"><b id="cntUrgente">0</b><span>≤ 15 días</span></div>
+    <div class="chip proximo"><b id="cntProximo">0</b><span>16–30 días</span></div>
+    <div class="chip ok"><b id="cntOk">0</b><span>Al día</span></div>
+  </div>
+
+  <div class="alert-banner" id="alertBanner"></div>
+
+  <div class="card">
+    <button type="button" class="btn-scan" id="btnScan">📷 Escanear código de barras</button>
+
+    <div>
+      <label for="nombre">Producto</label>
+      <input id="nombre" type="text" placeholder="Ej. Leche Gloria 400g">
+    </div>
+    <p class="lookup-status" id="lookupStatus"></p>
+    <div class="row">
+      <div>
+        <label for="cantidad">Cantidad</label>
+        <input id="cantidad" type="number" min="1" placeholder="Ej. 12">
+      </div>
+      <div>
+        <label for="fecha">Vence el</label>
+        <input id="fecha" type="date">
+      </div>
+    </div>
+    <p class="err" id="formErr">Completa nombre, cantidad y fecha.</p>
+    <button type="button" class="btn-add" id="btnAdd">+ Agregar producto</button>
+  </div>
+
+  <div class="list-head">
+    <h2>Inventario</h2>
+    <select id="orden">
+      <option value="fecha">Ordenar: más próximo primero</option>
+      <option value="nombre">Ordenar: nombre A–Z</option>
+    </select>
+  </div>
+
+  <div id="list"></div>
+</div>
+
+<div class="scan-modal" id="scanModal">
+  <div class="scan-frame">
+    <video id="scanVideo" playsinline autoplay muted></video>
+    <div class="scan-guide"></div>
+  </div>
+  <p id="scanHint">Apunta la cámara al código de barras del producto</p>
+  <div class="manual-code" id="manualCodeWrap">
+    <input id="manualCode" type="text" inputmode="numeric" placeholder="O escribe el código a mano">
+    <button type="button" class="btn-scan" id="btnManualLookup">Buscar</button>
+  </div>
+  <button type="button" class="btn-secondary" id="btnCloseScan">Cerrar</button>
+</div>
+
+<script>
+const KEY = 'productos-vencimiento';
+const LAST_NOTIFY_KEY = 'last-notify-date';
+let productos = [];
+let scanStream = null;
+let scanTimer = null;
+let lastCode = null;
+let swRegistration = null;
+
+// ---------- Fechas ----------
+function daysUntil(dateStr){
+  const hoy = new Date(); hoy.setHours(0,0,0,0);
+  const venc = new Date(dateStr + 'T00:00:00');
+  return Math.round((venc - hoy) / 86400000);
+}
+function estadoDe(dias){
+  if(dias < 0) return 'vencido';
+  if(dias <= 15) return 'urgente';
+  if(dias <= 30) return 'proximo';
+  return 'ok';
+}
+function fmtFecha(dateStr){
+  const d = new Date(dateStr + 'T00:00:00');
+  return d.toLocaleDateString('es-PE', {day:'2-digit', month:'short', year:'numeric'});
+}
+function escapeHtml(str){
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+function hoyISO(){
+  const d = new Date();
+  return d.toISOString().slice(0,10);
+}
+
+// ---------- Guardado (localStorage: esta versión corre en tu propio dominio, no en el visor de Claude) ----------
+function cargar(){
+  try{
+    productos = JSON.parse(localStorage.getItem(KEY) || '[]');
+  }catch(e){ productos = []; }
+  render();
+}
+function guardar(){
+  try{ localStorage.setItem(KEY, JSON.stringify(productos)); }
+  catch(e){ console.error('No se pudo guardar', e); }
+}
+
+// ---------- Render ----------
+function render(){
+  const orden = document.getElementById('orden').value;
+  const list = document.getElementById('list');
+  const enriquecidos = productos.map(p => ({...p, dias: daysUntil(p.fecha), estado: estadoDe(daysUntil(p.fecha))}));
+
+  if(orden === 'fecha') enriquecidos.sort((a,b) => a.dias - b.dias);
+  else enriquecidos.sort((a,b) => a.nombre.localeCompare(b.nombre, 'es'));
+
+  const cnt = {vencido:0, urgente:0, proximo:0, ok:0};
+  enriquecidos.forEach(p => cnt[p.estado]++);
+  document.getElementById('cntVencido').textContent = cnt.vencido;
+  document.getElementById('cntUrgente').textContent = cnt.urgente;
+  document.getElementById('cntProximo').textContent = cnt.proximo;
+  document.getElementById('cntOk').textContent = cnt.ok;
+
+  const banner = document.getElementById('alertBanner');
+  if(cnt.urgente + cnt.vencido > 0){
+    banner.classList.add('show');
+    let partes = [];
+    if(cnt.vencido > 0) partes.push(`<b>${cnt.vencido} producto${cnt.vencido>1?'s':''} vencido${cnt.vencido>1?'s':''}</b>`);
+    if(cnt.urgente > 0) partes.push(`<b>${cnt.urgente}</b> a punto de vencer (15 días o menos)`);
+    banner.innerHTML = '⚠️ ' + partes.join(' y ') + '. Revisa el anaquel.';
+  }else{
+    banner.classList.remove('show');
+  }
+
+  if(enriquecidos.length === 0){
+    list.innerHTML = '<div class="empty">Aún no registraste productos.<br>Agrega el primero arriba ↑</div>';
+  }else{
+    list.innerHTML = enriquecidos.map(p => {
+      let diasTxt, diasLabel;
+      if(p.dias < 0){ diasTxt = Math.abs(p.dias); diasLabel = p.dias === -1 ? 'día vencido' : 'días vencido'; }
+      else if(p.dias === 0){ diasTxt = 'HOY'; diasLabel = 'vence'; }
+      else{ diasTxt = p.dias; diasLabel = p.dias === 1 ? 'día' : 'días'; }
+      const codigoTxt = p.codigo ? ` · cód. ${escapeHtml(p.codigo)}` : '';
+      return `
+        <div class="item ${p.estado}">
+          <div class="item-main">
+            <div class="item-name">${escapeHtml(p.nombre)}${p.estado==='vencido' ? '<span class="badge vencido">vencido</span>' : (p.estado==='urgente' ? '<span class="badge urgente">urgente</span>' : '')}</div>
+            <div class="item-meta">Cant. ${escapeHtml(String(p.cantidad))} · vence ${fmtFecha(p.fecha)}${codigoTxt}</div>
+          </div>
+          <div class="item-days">${diasTxt}<small>${diasLabel}</small></div>
+          <button type="button" class="del" data-id="${p.id}" title="Eliminar">✕</button>
+        </div>`;
+    }).join('');
+
+    list.querySelectorAll('.del').forEach(btn => {
+      btn.addEventListener('click', () => {
+        productos = productos.filter(p => p.id !== btn.dataset.id);
+        guardar(); render();
+      });
+    });
+  }
+
+  intentarNotificar(cnt);
+}
+
+// ---------- Agregar producto ----------
+function agregarProducto(){
+  const nombreEl = document.getElementById('nombre');
+  const cantidadEl = document.getElementById('cantidad');
+  const fechaEl = document.getElementById('fecha');
+  const err = document.getElementById('formErr');
+
+  const nombre = nombreEl.value.trim();
+  const cantidad = cantidadEl.value;
+  const fecha = fechaEl.value;
+
+  if(!nombre || !cantidad || !fecha){
+    err.classList.add('show');
+    return;
+  }
+  err.classList.remove('show');
+
+  productos.push({
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2,7),
+    nombre, cantidad, fecha,
+    codigo: lastCode || null
+  });
+  lastCode = null;
+  guardar();
+  render();
+
+  nombreEl.value = '';
+  cantidadEl.value = '';
+  fechaEl.value = '';
+  document.getElementById('lookupStatus').classList.remove('show');
+  nombreEl.focus();
+}
+document.getElementById('btnAdd').addEventListener('click', agregarProducto);
+document.getElementById('orden').addEventListener('change', render);
+
+// ---------- Búsqueda por código de barras ----------
+async function buscarPorCodigo(codigo){
+  const status = document.getElementById('lookupStatus');
+  status.textContent = 'Buscando producto para el código ' + codigo + '...';
+  status.classList.add('show');
+  lastCode = codigo;
+  try{
+    const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(codigo)}.json`);
+    const data = await res.json();
+    if(data && data.status === 1 && data.product){
+      const nombre = data.product.product_name_es || data.product.product_name || '';
+      if(nombre){
+        document.getElementById('nombre').value = nombre;
+        status.textContent = '✓ Encontrado: ' + nombre + '. Revisa el nombre y completa cantidad y fecha.';
+      }else{
+        status.textContent = 'Código detectado (' + codigo + '), pero no encontré el nombre. Escríbelo tú.';
+      }
+    }else{
+      status.textContent = 'Código detectado (' + codigo + '), no está en la base de datos. Escribe el nombre tú.';
+    }
+  }catch(e){
+    status.textContent = 'Código detectado (' + codigo + '). No pude buscar el nombre (sin conexión). Escríbelo tú.';
+  }
+  document.getElementById('nombre').focus();
+}
+
+// ---------- Escaneo por cámara ----------
+const scanModal = document.getElementById('scanModal');
+const video = document.getElementById('scanVideo');
+const scanHint = document.getElementById('scanHint');
+
+let detector = null;
+if('BarcodeDetector' in window){
+  try{ detector = new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e','code_128','code_39','qr_code']}); }
+  catch(e){ detector = null; }
+}
+
+async function abrirScanner(){
+  scanModal.classList.add('show');
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    scanHint.textContent = 'Este navegador no permite acceso a la cámara aquí. Escribe el código a mano abajo.';
+    return;
+  }
+  if(!detector){
+    scanHint.textContent = 'Tu navegador no soporta lectura automática. Escribe el código a mano abajo (la cámara igual necesita un navegador compatible, como Chrome en Android).';
+    return;
+  }
+  try{
+    scanStream = await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+    video.srcObject = scanStream;
+    scanHint.textContent = 'Apunta la cámara al código de barras del producto';
+    scanTimer = setInterval(async () => {
+      try{
+        const codes = await detector.detect(video);
+        if(codes && codes.length > 0){
+          const codigo = codes[0].rawValue;
+          cerrarScanner();
+          buscarPorCodigo(codigo);
+        }
+      }catch(e){ /* frame sin código, seguir intentando */ }
+    }, 400);
+  }catch(e){
+    scanHint.textContent = 'No pude acceder a la cámara (' + e.name + '). Revisa los permisos de cámara del navegador para este sitio, o escribe el código a mano.';
+  }
+}
+function cerrarScanner(){
+  scanModal.classList.remove('show');
+  if(scanTimer){ clearInterval(scanTimer); scanTimer = null; }
+  if(scanStream){ scanStream.getTracks().forEach(t => t.stop()); scanStream = null; }
+  video.srcObject = null;
+}
+document.getElementById('btnScan').addEventListener('click', abrirScanner);
+document.getElementById('btnCloseScan').addEventListener('click', cerrarScanner);
+document.getElementById('btnManualLookup').addEventListener('click', () => {
+  const val = document.getElementById('manualCode').value.trim();
+  if(!val) return;
+  cerrarScanner();
+  document.getElementById('manualCode').value = '';
+  buscarPorCodigo(val);
+});
+
+// ---------- Notificaciones ----------
+const btnNotify = document.getElementById('btnNotify');
+const notifyText = document.getElementById('notifyText');
+
+function actualizarBotonNotify(){
+  if(!('Notification' in window)){
+    notifyText.textContent = 'Este navegador no soporta notificaciones.';
+    btnNotify.style.display = 'none';
+    return;
+  }
+  if(Notification.permission === 'granted'){
+    notifyText.textContent = '🔔 Avisos activados: te notificará al abrir la app si hay productos por vencer.';
+    btnNotify.style.display = 'none';
+  }else if(Notification.permission === 'denied'){
+    notifyText.textContent = 'Bloqueaste los avisos. Actívalos desde los permisos del sitio en tu navegador.';
+    btnNotify.style.display = 'none';
+  }
+}
+btnNotify.addEventListener('click', async () => {
+  try{
+    const permiso = await Notification.requestPermission();
+    actualizarBotonNotify();
+    if(permiso === 'granted') render();
+  }catch(e){}
+});
+
+function intentarNotificar(cnt){
+  if(!('Notification' in window) || Notification.permission !== 'granted') return;
+  const total = cnt.urgente + cnt.vencido;
+  if(total === 0) return;
+  const ultima = localStorage.getItem(LAST_NOTIFY_KEY);
+  if(ultima === hoyISO()) return; // ya avisó hoy
+  localStorage.setItem(LAST_NOTIFY_KEY, hoyISO());
+
+  const titulo = 'Vencimientos por revisar';
+  const cuerpo = `${cnt.vencido} vencido(s) y ${cnt.urgente} por vencer en 15 días o menos.`;
+  if(swRegistration){
+    swRegistration.showNotification(titulo, { body: cuerpo, icon: 'icon-192.png', badge: 'icon-192.png' });
+  }else{
+    new Notification(titulo, { body: cuerpo, icon: 'icon-192.png' });
+  }
+}
+
+// ---------- Service worker + PWA ----------
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.register('sw.js')
+    .then(reg => { swRegistration = reg; })
+    .catch(() => {});
+}
+window.addEventListener('beforeinstallprompt', () => {
+  document.getElementById('installBanner').classList.add('show');
+});
+
+// ---------- Inicio ----------
+document.getElementById('todayLabel').textContent =
+  new Date().toLocaleDateString('es-PE', {weekday:'long', day:'2-digit', month:'long'});
+actualizarBotonNotify();
+cargar();
+</script>
+</body>
+</html>
